@@ -1,0 +1,14 @@
+{
+  "name": "danuhtap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "단어탑 - 한국어 단어 쌓기 게임",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --dev && npx --yes http-server docs -p 8080 -c-1"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^4.1.1",
+    "peerjs": "^1.5.4"
+  }
+}
