@@ -8,6 +8,8 @@
 
 ## 기능
 - 싱글 플레이와 멀티 플레이(방 만들기/참가, 최대 6명)를 지원합니다. 멀티에서는 방장 기기가 서버 역할을 하고, 먼저 쓴 사람만 그 단어를 인정받습니다.
+- 전체 화면이 픽셀아트 스타일입니다. 글꼴은 픽셀 한글 글꼴인 갈무리를 씁니다.
+- 슬라임 꾸미기: 몸 색, 눈, 입, 모자, 장식 파츠를 조합하고, 16×16 도트 편집기로 직접 고칠 수 있습니다. 꾸민 슬라임은 탑 꼭대기와 대기실 프로필에 나옵니다.
 - 스킨 상점이 있습니다. 코인으로 배경 테마 9종과 쌓기 효과 10종을 살 수 있습니다.
 - 효과음과 배경음악은 코드로 합성하며, 켜고 끌 수 있습니다.
 - 모바일 전체화면 버튼, 홈 화면 추가(PWA), 키보드 대응을 지원합니다.
@@ -18,7 +20,8 @@
 src/            원본 코드 (수정은 여기서)
   index.html
   css/style.css
-  js/           게임 코드 (guard, util, hangul, store, audio, data, skins, render, server, net, ui, main)
+  js/           게임 코드 (guard, util, hangul, store, audio, data, pixel, slime, skins, render, server, net, ui, main)
+  fonts/        갈무리 픽셀 글꼴
   data/topics.txt   클래식 주제·단어 목록 (직접 편집 가능)
   data/dict2.txt    초성러시용 두 글자 사전
 tools/build.mjs  빌드 스크립트 (난독화 포함)
@@ -45,4 +48,4 @@ npm run build
 - 단어는 공백으로 구분합니다. 같은 단어의 다른 표기는 `|`로 묶습니다. (예: `남아프리카공화국|남아공`)
 
 ## 라이선스 참고
-초성러시 사전은 [hunspell-dict-ko](https://github.com/spellcheck-ko/hunspell-dict-ko)(MPL/GPL/LGPL)에서 두 글자 단어를 뽑아 만들었습니다. 멀티플레이 연결에는 [PeerJS](https://peerjs.com)(MIT)를 씁니다.
+초성러시 사전은 [hunspell-dict-ko](https://github.com/spellcheck-ko/hunspell-dict-ko)(MPL/GPL/LGPL)에서 두 글자 단어를 뽑아 만들었습니다. 멀티플레이 연결에는 [PeerJS](https://peerjs.com)(MIT)를 씁니다. 글꼴은 [갈무리](https://github.com/quiple/galmuri)(SIL OFL 1.1)입니다.

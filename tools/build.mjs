@@ -17,7 +17,7 @@ const DEV = process.argv.includes('--dev');
 
 const JS_ORDER = [
   'guard.js', 'util.js', 'hangul.js', 'store.js', 'audio.js', 'data.js',
-  'skins.js', 'render.js', 'server.js', 'net.js', 'ui.js', 'main.js',
+  'pixel.js', 'slime.js', 'skins.js', 'render.js', 'server.js', 'net.js', 'ui.js', 'main.js',
 ];
 
 function rm(p) { fs.rmSync(p, { recursive: true, force: true }); }
@@ -176,6 +176,8 @@ async function main() {
     const p = path.join(SRC, f);
     if (fs.existsSync(p)) fs.copyFileSync(p, path.join(OUT, f));
   }
+  mk(path.join(OUT, 'fonts'));
+  for (const f of fs.readdirSync(path.join(SRC, 'fonts'))) fs.copyFileSync(path.join(SRC, 'fonts', f), path.join(OUT, 'fonts', f));
   mk(path.join(OUT, 'lib'));
   fs.copyFileSync(path.join(ROOT, 'node_modules/peerjs/dist/peerjs.min.js'), path.join(OUT, 'lib/peerjs.min.js'));
   write(path.join(OUT, '.nojekyll'), '');

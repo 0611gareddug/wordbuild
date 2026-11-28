@@ -7,6 +7,7 @@ const Store = (() => {
     theme: 'sky', effect: 'puff',
     best: { classic: 0, rush: 0 },
     plays: 0, sfx: true, bgm: true,
+    slime: { body: 'green', eyes: 'dot', mouth: 'smile', hat: 'none', acc: 'none', px: '' },
   };
   let data = JSON.parse(JSON.stringify(DEF));
   try {
@@ -16,6 +17,7 @@ const Store = (() => {
       data = Object.assign(data, d);
       data.owned = Object.assign({ theme: ['sky'], effect: ['puff'] }, d.owned || {});
       data.best = Object.assign({ classic: 0, rush: 0 }, d.best || {});
+      data.slime = Object.assign({}, DEF.slime, d.slime || {});
     }
   } catch (e) { /* 저장소 사용 불가 */ }
   let t = 0;

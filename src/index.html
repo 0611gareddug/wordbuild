@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>단어탑 - 한국어 단어 쌓기 게임</title>
 <meta name="description" content="주제에 맞는 단어, 초성에 맞는 단어를 입력해서 탑을 높이 쌓는 한국어 단어 게임. 친구와 최대 6명까지 함께 즐겨요!">
-<meta name="theme-color" content="#ffc2d8">
+<meta name="theme-color" content="#4fa33a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,18 +15,18 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v=__VER__">
 <script>window.__VER__='__VER__';</script>
 </head>
 <body>
 <div id="app">
+  <canvas id="bg-cv"></canvas>
 
   <!-- 상단 바 (메뉴 화면 공통) -->
   <header class="topbar" id="topbar">
-    <div class="coin-chip"><span class="coin-ico">🪙</span><b id="coin-n">0</b></div>
+    <div class="coin-chip"><span class="coin-ico"></span><b id="coin-n">0</b></div>
     <div class="top-actions">
       <button class="icon-btn" id="btn-bgm" title="배경음악" aria-label="배경음악 켜기/끄기">🎵</button>
       <button class="icon-btn" id="btn-sfx" title="효과음" aria-label="효과음 켜기/끄기">🔊</button>
@@ -41,20 +41,23 @@
         <span class="lb lb1">단</span><span class="lb lb2">어</span><span class="lb lb3">탑</span>
       </div>
       <p class="tagline">단어로 쌓는 나만의 탑!</p>
-      <label class="name-box">
+      <label class="name-box pf">
         <span>닉네임</span>
         <input id="in-name" maxlength="10" placeholder="닉네임을 입력하세요" autocomplete="off" enterkeyhint="done">
       </label>
       <div class="menu">
-        <button class="btn btn-pink big" id="btn-single">🎮 혼자 하기</button>
+        <button class="btn btn-pink big" id="btn-single">혼자 하기</button>
         <div class="row2">
-          <button class="btn btn-blue" id="btn-host">🏠 방 만들기</button>
-          <button class="btn btn-mint" id="btn-join">🚪 방 참가</button>
+          <button class="btn btn-blue" id="btn-host">방 만들기</button>
+          <button class="btn btn-wood" id="btn-join">방 참가</button>
         </div>
-        <button class="btn btn-yellow" id="btn-shop">🛍️ 스킨 상점</button>
-        <button class="btn btn-ghost" id="btn-help">❓ 게임 방법</button>
+        <div class="row2">
+          <button class="btn btn-green" id="btn-slime">슬라임 꾸미기</button>
+          <button class="btn btn-yellow" id="btn-shop">스킨 상점</button>
+        </div>
+        <button class="btn btn-ghost" id="btn-help">게임 방법</button>
       </div>
-      <div class="best" id="best"></div>
+      <div class="best pf" id="best"></div>
     </div>
   </section>
 
@@ -71,9 +74,9 @@
   <section class="screen" id="s-join">
     <div class="panel">
       <div class="panel-head"><button class="back" data-back>←</button><h2>방 참가</h2></div>
-      <p class="hint">방장에게 받은 <b>5자리 방 코드</b>를 입력하세요</p>
+      <p class="hint box pf">방장에게 받은 <b>5자리 방 코드</b>를 입력하세요</p>
       <input id="in-code" class="code-input" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
-      <button class="btn btn-mint big" id="btn-join-go">참가하기</button>
+      <button class="btn btn-green big" id="btn-join-go">참가하기</button>
       <p class="hint small" id="join-status"></p>
     </div>
   </section>
@@ -82,7 +85,7 @@
   <section class="screen" id="s-lobby">
     <div class="panel">
       <div class="panel-head"><button class="back" id="lobby-leave">←</button><h2>대기실</h2></div>
-      <div class="room-code">
+      <div class="room-code pf">
         <span class="rc-label">방 코드</span>
         <b id="room-code">-----</b>
         <div class="rc-btns">
@@ -143,14 +146,43 @@
     </div>
   </section>
 
+  <!-- 슬라임 꾸미기 -->
+  <section class="screen" id="s-slime">
+    <div class="panel">
+      <div class="panel-head"><button class="back" data-back>←</button><h2>슬라임 꾸미기</h2></div>
+      <div class="sl-stage" id="sl-stage"><button class="btn btn-sm btn-yellow sl-random" id="sl-random">랜덤</button></div>
+      <div class="tabs">
+        <button class="tab active" data-sltab="parts">파츠 고르기</button>
+        <button class="tab" data-sltab="dots">도트 찍기</button>
+      </div>
+      <div id="sl-parts">
+        <div class="cat-row" id="sl-cats"></div>
+        <div class="opt-grid" id="sl-opts"></div>
+      </div>
+      <div id="sl-dots" class="editor-wrap" hidden>
+        <canvas id="sl-editor"></canvas>
+        <div class="tools">
+          <button class="tool on" data-tool="pen">연필</button>
+          <button class="tool" data-tool="erase">지우개</button>
+          <button class="tool" data-tool="pick">스포이드</button>
+          <button class="tool" data-tool="fill">채우기</button>
+          <button class="tool" id="sl-undo">되돌리기</button>
+          <button class="tool" id="sl-clear">도트 초기화</button>
+        </div>
+        <div class="palette" id="sl-pal"></div>
+        <p class="hint box pf" style="font-size:14px">직접 찍은 도트는 파츠 위에 덮어써져요.<br>'도트 초기화'를 누르면 파츠 모양으로 돌아가요.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- 상점 -->
   <section class="screen" id="s-shop">
     <div class="panel wide">
       <div class="panel-head"><button class="back" data-back>←</button><h2>스킨 상점</h2></div>
       <div class="shop-preview"><canvas id="shop-canvas"></canvas><button class="btn btn-sm btn-ghost" id="shop-try">효과 미리보기 ▶</button></div>
       <div class="tabs">
-        <button class="tab active" data-tab="theme">🖼️ 배경 테마</button>
-        <button class="tab" data-tab="effect">✨ 쌓기 효과</button>
+        <button class="tab active" data-tab="theme">배경 테마</button>
+        <button class="tab" data-tab="effect">쌓기 효과</button>
       </div>
       <div class="shop-grid" id="shop-grid"></div>
     </div>

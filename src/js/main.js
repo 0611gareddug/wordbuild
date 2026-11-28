@@ -32,7 +32,7 @@ const Session = {
     this.end();
     this.type = 'single'; this.myId = 'me';
     this.server = new GameServer((e, t) => this.emit(e, t));
-    this.server.addPlayer('me', this.myName(), Store.d.effect);
+    this.server.addPlayer('me', this.myName(), Store.d.effect, Slime.sprite());
     this.server.setSettings(settings);
     this.server.start();
   },
@@ -50,7 +50,7 @@ const Session = {
         onClose: conn => this.hostDrop(conn),
         onError: msg => UI.toast(msg),
       });
-      this.server.addPlayer('h', this.myName(), Store.d.effect);
+      this.server.addPlayer('h', this.myName(), Store.d.effect, Slime.sprite());
       this.ping = setInterval(() => {
         const t = Date.now();
         for (const [pid, c] of this.conns) {
@@ -70,7 +70,7 @@ const Session = {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
       if (this.conns.has(conn.pid)) return;
-      const err = this.server.addPlayer(conn.pid, d.name, d.effect);
+      const err = this.server.addPlayer(conn.pid, d.name, d.effect, d.sk);
       if (err) { try { conn.send({ t: 'deny', msg: err }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 500); return; }
       this.conns.set(conn.pid, conn);
       conn.send({ t: 'welcome', id: conn.pid, host: 'h' });
@@ -100,7 +100,7 @@ const Session = {
         onError: () => { },
       });
       this.conn = conn; this.code = code;
-      conn.send({ t: 'hello', name: this.myName(), effect: Store.d.effect });
+      conn.send({ t: 'hello', name: this.myName(), effect: Store.d.effect, sk: Slime.sprite() });
       this.waitWelcome = setTimeout(() => { if (!this.myId) { this.end(); UI.loading(false); UI.toast('방장이 응답하지 않아요'); } }, 8000);
     } catch (e) {
       this.type = null;
@@ -219,7 +219,7 @@ const Game = {
     UI.show('game');
     Particles.clear();
     this.view.setTheme(Store.d.theme);
-    this.view.setPlayers(ev.players.map(p => ({ id: p.id, name: p.name, effect: p.effect, me: p.id === Session.myId })));
+    this.view.setPlayers(ev.players.map(p => ({ id: p.id, name: p.name, effect: p.effect, sk: p.sk, me: p.id === Session.myId })));
     this.view.reset();
     this.view.resize();
     this.view.start();
@@ -430,6 +430,21 @@ const FS = {
   },
 };
 
+// ---- 메뉴 배경(풀밭) ----
+let _bgKey = '';
+function paintMenuBg() {
+  const cv = $('#bg-cv'), app = $('#app');
+  const W = app.clientWidth, H = window.innerHeight;
+  const P = W < 600 ? 3 : 4;
+  const w = Math.ceil(W / P), h = Math.ceil(H / P);
+  const key = w + 'x' + h;
+  if (key === _bgKey) return;
+  _bgKey = key;
+  cv.width = w; cv.height = h;
+  cv.style.width = w * P + 'px'; cv.style.height = h * P + 'px';
+  cv.getContext('2d').drawImage(Pix.grassScene(w, h, 11), 0, 0);
+}
+
 // ---- 화면 높이 (모바일 키보드 대응) ----
 function fitViewport() {
   const vv = window.visualViewport;
@@ -445,7 +460,7 @@ async function boot() {
     visualViewport.addEventListener('resize', fitViewport);
     visualViewport.addEventListener('scroll', fitViewport);
   }
-  window.addEventListener('resize', fitViewport);
+  window.addEventListener('resize', () => { fitViewport(); clearTimeout(window._bgT); window._bgT = setTimeout(paintMenuBg, 150); });
 
   // 첫 터치에 오디오 켜기
   const unlock = () => { Sound.init(); Sound.bgm(UI.cur === 'game' ? 'game' : 'menu'); };
@@ -453,10 +468,12 @@ async function boot() {
   document.addEventListener('keydown', unlock, { once: true, capture: true });
 
   UI.loading(true, '단어를 불러오는 중…');
-  const fontLoad = document.fonts ? Promise.race([document.fonts.load('20px Jua'), sleep(2500)]) : Promise.resolve();
+  const fontLoad = document.fonts ? Promise.race([Promise.all([document.fonts.load('11px "Galmuri11"'), document.fonts.load('bold 11px "Galmuri11"')]), sleep(4000)]) : Promise.resolve();
   try { await Promise.all([Data.load(), fontLoad]); }
   catch (e) { UI.loading(true, '불러오기에 실패했어요. 새로고침해 주세요.'); return; }
   UI.loading(false);
+  Pix._txt.clear();
+  paintMenuBg();
 
   Game.init();
   UI.soundBtns();
@@ -479,10 +496,13 @@ async function boot() {
   $('#btn-host').onclick = () => { Sound.play('click'); Session.createRoom(); };
   $('#btn-join').onclick = () => { Sound.play('click'); $('#join-status').textContent = ''; UI.show('join'); setTimeout(() => $('#in-code').focus(), 50); };
   $('#btn-shop').onclick = () => { Sound.play('click'); Shop.open(); };
+  $('#btn-slime').onclick = () => { Sound.play('click'); SlimeUI.open(); };
+  $$('[data-sltab]').forEach(b => b.onclick = () => { Sound.play('click'); SlimeUI.setTab(b.dataset.sltab); });
+  $('#sl-random').onclick = () => SlimeUI.randomize();
   $('#btn-help').onclick = () => { Sound.play('click'); $('#m-help').classList.add('show'); };
   $$('[data-close]').forEach(b => b.onclick = () => { Sound.play('click'); b.closest('.modal').classList.remove('show'); });
   $$('[data-back]').forEach(b => b.onclick = () => { Sound.play('click'); if (UI.cur === 'shop') Shop.close(); UI.back(); });
-  $$('.tab').forEach(b => b.onclick = () => { Sound.play('click'); Shop.setTab(b.dataset.tab); });
+  $$('[data-tab]').forEach(b => b.onclick = () => { Sound.play('click'); Shop.setTab(b.dataset.tab); });
   $('#shop-try').onclick = () => Shop.tryEffect();
 
   const codeIn = $('#in-code');

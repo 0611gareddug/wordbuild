@@ -15,7 +15,7 @@ class GameServer {
   }
 
   // ---- 대기실 ----
-  addPlayer(id, name, effect) {
+  addPlayer(id, name, effect, sk) {
     if (this.players.has(id)) return null;
     if (this.state !== 'lobby') return '이미 게임이 진행 중이에요';
     if (this.players.size >= MAX_PLAYERS) return `방이 가득 찼어요 (최대 ${MAX_PLAYERS}명)`;
@@ -23,7 +23,7 @@ class GameServer {
     let nm = name, k = 2;
     const names = new Set([...this.players.values()].map(p => p.name));
     while (names.has(nm)) nm = name + k++;
-    this.players.set(id, { id, name: nm, effect: EFFECT_MAP.has(effect) ? effect : 'puff', h: 0, words: 0, longest: '' });
+    this.players.set(id, { id, name: nm, effect: EFFECT_MAP.has(effect) ? effect : 'puff', sk: Slime.valid(sk) ? sk : Slime.compose(Slime.DEF), h: 0, words: 0, longest: '' });
     this.order.push(id);
     this.sendLobby();
     return null;
@@ -43,7 +43,7 @@ class GameServer {
     if (TIME_OPTS.rush.includes(+s.rushTime)) this.settings.rushTime = +s.rushTime;
     this.sendLobby();
   }
-  playerList() { return this.order.map(id => { const p = this.players.get(id); return { id, name: p.name, effect: p.effect }; }); }
+  playerList() { return this.order.map(id => { const p = this.players.get(id); return { id, name: p.name, effect: p.effect, sk: p.sk }; }); }
   sendLobby() { this.emit({ t: 'lobby', players: this.playerList(), settings: this.settings }, null); }
 
   // ---- 진행 ----
