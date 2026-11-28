@@ -28,13 +28,15 @@ const Session = {
     else if (this.conn) { try { this.conn.send(msg); } catch (e) { } }
   },
 
-  startSingle(settings) {
+  startSingle() {
+    const keepAIs = (this.singleAIs || []).slice();
     this.end();
     this.type = 'single'; this.myId = 'me';
     this.server = new GameServer((e, t) => this.emit(e, t));
+    this.server.setSettings(Object.assign({}, this.lobby.settings));
     this.server.addPlayer('me', this.myName(), Store.d.effect, Slime.sprite());
-    this.server.setSettings(settings);
-    this.server.start();
+    for (const lv of keepAIs) this.server.addAI(lv);
+    Game.showLobby();
   },
 
   async createRoom() {
@@ -172,14 +174,34 @@ const Game = {
     this.renderLobby();
   },
   renderLobby() {
-    const L = Session.lobby, host = Session.type === 'host';
-    UI.players(L.players, Session.myId, 'h', this._prevIds);
+    const L = Session.lobby, single = Session.type === 'single', host = Session.type === 'host' || single;
+    $('#lobby-title').textContent = single ? '혼자 하기' : '대기실';
+    $('.room-code').classList.toggle('hide', single);
+    const edit = host ? {
+      onAdd: () => { Sound.play('join'); Session.server.addAI('normal'); },
+      onAI: p => this.aiMenu(p),
+    } : null;
+    UI.players(L.players, Session.myId, single ? null : 'h', this._prevIds, edit);
     this._prevIds = L.players.map(p => p.id);
-    UI.settings($('#lobby-settings'), L.settings, ch => Session.server.setSettings(Object.assign({}, L.settings, ch)), !host);
+    UI.settings($('#lobby-settings'), L.settings, ch => { Session.lobby.settings = Object.assign({}, L.settings, ch); Session.server.setSettings(Session.lobby.settings); }, !host);
     $('#btn-start').style.display = host ? '' : 'none';
-    $('#lobby-hint').textContent = host
-      ? (L.players.length < 2 ? '친구에게 방 코드를 알려주세요. 혼자서도 시작할 수 있어요.' : `${L.players.length}명이 모였어요!`)
-      : '방장이 게임을 시작하기를 기다리는 중…';
+    const ais = L.players.filter(p => p.ai).length, people = L.players.length - ais;
+    $('#lobby-hint').textContent = single
+      ? (ais ? `AI ${ais}명과 대결해요! AI를 누르면 난이도를 바꿀 수 있어요.` : '빈 자리를 눌러 AI를 넣거나, 그냥 혼자 시작해도 돼요.')
+      : host ? (L.players.length < 2 ? '친구에게 방 코드를 알려주세요. 빈 자리를 누르면 AI를 넣을 수 있어요.' : `${people}명${ais ? ` + AI ${ais}명` : ''}이 모였어요!`)
+        : '방장이 게임을 시작하기를 기다리는 중…';
+  },
+  aiMenu(p) {
+    Sound.play('click');
+    const m = $('#m-ai');
+    $('#ai-title').textContent = p.name;
+    $$('[data-ailv]', m).forEach(b => {
+      b.classList.toggle('cur', b.dataset.ailv === p.ai);
+      b.onclick = () => { Sound.play('click'); Session.server.setAI(p.id, b.dataset.ailv); m.classList.remove('show'); };
+    });
+    $('#ai-remove').onclick = () => { Sound.play('click'); Session.server.removePlayer(p.id); m.classList.remove('show'); };
+    $('#ai-close').onclick = () => { Sound.play('click'); m.classList.remove('show'); };
+    m.classList.add('show');
   },
 
   // ---- 서버 이벤트 ----
@@ -204,6 +226,7 @@ const Game = {
   },
   on_lobby(ev) {
     Session.lobby = { players: ev.players, settings: ev.settings };
+    if (Session.type === 'single') Session.singleAIs = ev.players.filter(p => p.ai).map(p => p.ai);
     if (UI.cur === 'lobby') this.renderLobby();
   },
 
@@ -234,6 +257,11 @@ const Game = {
     this.found = 0;
     this.possible = ev.possible;
     this.lastTick = -1;
+    this.submitted = false;
+    this.doneCount = 0;
+    const inp = $('#g-word');
+    inp.readOnly = false;
+    inp.placeholder = this.mode === 'classic' ? '단어 1개를 입력하세요' : '단어를 입력하세요';
     $('#ov-round').classList.remove('show');
     const sub = $('#g-sub'), main = $('#g-main');
     const reveal = () => {
@@ -285,6 +313,10 @@ const Game = {
   },
   updateInfo() {
     const multi = this.players.length > 1;
+    if (this.mode === 'classic') {
+      $('#g-info').textContent = multi ? `제출 ${this.doneCount} / ${this.players.length}명` : (this.submitted ? '제출 완료!' : '단어는 딱 1개!');
+      return;
+    }
     $('#g-info').textContent = `${multi ? '모두 찾은 단어' : '찾은 단어'} ${this.found} / ${this.possible}`;
   },
 
@@ -292,6 +324,13 @@ const Game = {
     const me = ev.pid === Session.myId;
     this.view.addBlock(ev.pid, ev.w);
     this.found++;
+    if (ev.done !== undefined) this.doneCount = ev.done;
+    if (me && this.mode === 'classic') {
+      this.submitted = true;
+      const inp = $('#g-word');
+      inp.readOnly = true; inp.value = '';
+      inp.placeholder = this.players.length > 1 ? '제출 완료! 다른 사람을 기다려요' : '제출 완료!';
+    }
     this.updateInfo();
     if (me) {
       this.myH = ev.h;
@@ -313,6 +352,7 @@ const Game = {
     UI.toast(`${ev.name}님이 나갔어요`);
     this.players = this.players.filter(p => p.id !== ev.pid);
     this.view.setPlayers(this.view.cols.filter(c => c.id !== ev.pid));
+    this.updateInfo();
   },
   on_roundEnd(ev) {
     Sound.play('roundEnd');
@@ -324,7 +364,7 @@ const Game = {
     $('#rd-found').textContent = `${multi ? '모두' : ''} ${ev.found}개 찾았어요`.trim();
     $('#rd-ex').innerHTML = ev.examples.length ? ev.examples.map(w => `<span>${esc(w)}</span>`).join('') : '<span>전부 찾았어요! 🎉</span>';
     $('#rd-rank').innerHTML = multi ? ev.standings.slice(0, 6).map(p =>
-      `<div class="mr-row ${p.id === Session.myId ? 'me' : ''}"><span class="mr-rank">${p.rank}위</span><span class="mr-name">${esc(p.name)}</span><span>${p.h}층</span></div>`).join('') : '';
+      `<div class="mr-row ${p.id === Session.myId ? 'me' : ''}"><span class="mr-rank">${p.rank}위</span><span class="mr-name">${esc(p.name)}${p.ai ? ' [AI]' : ''}</span><span>${p.h}층</span></div>`).join('') : '';
     $('#ov-round').classList.add('show');
     const nx = $('#rd-next');
     if (ev.last) nx.textContent = '결과를 집계하는 중…';
@@ -350,7 +390,7 @@ const Game = {
     $('#rs-list').innerHTML = ev.results.map(r => `
       <div class="rs-row ${r.id === Session.myId ? 'me' : ''}">
         <span class="rk">${medal(r.rank)}</span>
-        <div><div class="nm">${esc(r.name)}${r.id === Session.myId ? ' (나)' : ''}</div><div class="sub">단어 ${r.words}개${r.longest && ev.mode === 'classic' ? ` · 최장 '${esc(r.longest)}'` : ''}</div></div>
+        <div><div class="nm">${esc(r.name)}${r.id === Session.myId ? ' (나)' : ''}${r.ai ? ' [AI]' : ''}</div><div class="sub">단어 ${r.words}개${r.longest && ev.mode === 'classic' ? ` · 최장 '${esc(r.longest)}'` : ''}</div></div>
         <span class="hh">${r.h}층</span>
       </div>`).join('');
     $('#rs-me').innerHTML = `🪙 +${coins} 코인${isBest && me.h > 0 ? ' <span class="new">최고 기록!</span>' : ''}<br><small>최고 기록 ${Store.d.best[ev.mode]}층</small>`;
@@ -367,6 +407,7 @@ const Game = {
     if (!w) return;
     setTimeout(() => { input.value = ''; }, 0);
     if (!this.active) return;
+    if (this.mode === 'classic' && this.submitted) { this.msg('이번 라운드는 이미 냈어요', false); return; }
     const t = now();
     if (t < this.roundStart) { this.msg('아직 시작 전이에요!', false); return; }
     if (t > this.roundEnd + 300) return;
@@ -489,10 +530,7 @@ async function boot() {
   $('#btn-bgm').onclick = () => { Sound.init(); Sound.setBgm(!Store.d.bgm); UI.soundBtns(); };
   $('#btn-sfx').onclick = () => { Sound.init(); Sound.setSfx(!Store.d.sfx); UI.soundBtns(); Sound.play('click'); };
 
-  const singleSettings = Object.assign({}, Session.lobby.settings);
-  const drawSingle = () => UI.settings($('#single-settings'), singleSettings, ch => { Object.assign(singleSettings, ch); drawSingle(); });
-  $('#btn-single').onclick = () => { Sound.play('click'); drawSingle(); UI.show('mode'); };
-  $('#btn-single-start').onclick = () => { Sound.play('click'); Session.startSingle(singleSettings); };
+  $('#btn-single').onclick = () => { Sound.play('click'); Session.startSingle(); };
   $('#btn-host').onclick = () => { Sound.play('click'); Session.createRoom(); };
   $('#btn-join').onclick = () => { Sound.play('click'); $('#join-status').textContent = ''; UI.show('join'); setTimeout(() => $('#in-code').focus(), 50); };
   $('#btn-shop').onclick = () => { Sound.play('click'); Shop.open(); };
@@ -513,7 +551,7 @@ async function boot() {
   $('#btn-start').onclick = () => { Sound.play('click'); if (Session.server) Session.server.start(); };
   $('#lobby-leave').onclick = async () => {
     Sound.play('click');
-    if (!await UI.confirm(Session.type === 'host' ? '방을 닫을까요?' : '방에서 나갈까요?', '나가기', '취소')) return;
+    if (Session.type !== 'single' && !await UI.confirm(Session.type === 'host' ? '방을 닫을까요?' : '방에서 나갈까요?', '나가기', '취소')) return;
     Session.end(); UI.show('title');
   };
   const link = () => `${location.origin}${location.pathname}?room=${Session.code}`;

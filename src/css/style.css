@@ -157,6 +157,17 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .p-name { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
 .p-name.me { color: var(--pink-d); font-weight: 700; }
 .slime-img { image-rendering: pixelated; display: block; }
+.p-slot.add { background: rgba(255,250,240,.55); box-shadow: var(--frame); color: var(--ink); font-size: 16px; cursor: pointer; }
+.p-slot.add b { display: block; font-size: 33px; line-height: 1; margin-bottom: 4px; }
+.p-slot.add:active { transform: translateY(2px); }
+.p-slot.editable { cursor: pointer; }
+.ai-tag { display: inline-block; font-size: 11px; padding: 1px 4px 2px; background: var(--ink); color: #fff; margin-top: 2px; }
+.ai-tag.easy { background: var(--green-d); } .ai-tag.normal { background: var(--yellow-d); } .ai-tag.hard { background: var(--pink-d); }
+.ai-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ai-levels .btn { font-size: 18px; padding-left: 2px; padding-right: 2px; }
+.ai-levels .btn.cur { outline: 3px solid #fff; outline-offset: -8px; }
+.room-code.hide { display: none; }
+.g-input input:read-only { background: #e8f5e0; }
 
 /* ---- 게임 ---- */
 #s-game { padding: 0; overflow: hidden; display: none; background: var(--ink); }

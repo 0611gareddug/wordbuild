@@ -77,22 +77,28 @@ const UI = {
   },
 
   // ---- 대기실 플레이어 (슬라임 프로필) ----
-  players(list, myId, hostId, prev) {
+  players(list, myId, hostId, prev, edit) {
     const el = $('#players');
     const old = new Set(prev || []);
     el.innerHTML = '';
     for (let i = 0; i < MAX_PLAYERS; i++) {
       const p = list[i];
       const d = document.createElement('div');
-      if (!p) { d.className = 'p-slot empty'; d.textContent = '빈 자리'; el.appendChild(d); continue; }
-      d.className = 'p-slot pf' + (old.has(p.id) ? '' : ' join');
+      if (!p) {
+        if (edit) { d.className = 'p-slot add'; d.innerHTML = '<b>+</b>AI 추가'; d.onclick = edit.onAdd; }
+        else { d.className = 'p-slot empty'; d.textContent = '빈 자리'; }
+        el.appendChild(d);
+        continue;
+      }
+      d.className = 'p-slot pf' + (old.has(p.id) ? '' : ' join') + (p.ai && edit ? ' editable' : '');
+      if (p.ai && edit) d.onclick = () => edit.onAI(p);
       const av = document.createElement('div');
       av.className = 'p-av';
       av.appendChild(Slime.el(p.sk, 48));
       if (p.id === hostId) av.insertAdjacentHTML('beforeend', '<span class="crown">👑</span>');
       d.appendChild(av);
       d.insertAdjacentHTML('beforeend', `<div class="p-name ${p.id === myId ? 'me' : ''}">${esc(p.name)}${p.id === myId ? ' (나)' : ''}</div>
-        <div style="font-size:12px" title="쌓기 효과">${(EFFECT_MAP.get(p.effect) || {}).icon || ''}</div>`);
+        ${p.ai ? `<span class="ai-tag ${p.ai}">AI · ${AI_LEVELS[p.ai].name}</span>` : `<div style="font-size:12px" title="쌓기 효과">${(EFFECT_MAP.get(p.effect) || {}).icon || ''}</div>`}`);
       el.appendChild(d);
     }
   },

@@ -61,14 +61,6 @@
     </div>
   </section>
 
-  <!-- 혼자 하기 설정 -->
-  <section class="screen" id="s-mode">
-    <div class="panel">
-      <div class="panel-head"><button class="back" data-back>←</button><h2>혼자 하기</h2></div>
-      <div class="settings" id="single-settings"></div>
-      <button class="btn btn-pink big" id="btn-single-start">시작하기</button>
-    </div>
-  </section>
 
   <!-- 방 참가 -->
   <section class="screen" id="s-join">
@@ -84,7 +76,7 @@
   <!-- 대기실 -->
   <section class="screen" id="s-lobby">
     <div class="panel">
-      <div class="panel-head"><button class="back" id="lobby-leave">←</button><h2>대기실</h2></div>
+      <div class="panel-head"><button class="back" id="lobby-leave">←</button><h2 id="lobby-title">대기실</h2></div>
       <div class="room-code pf">
         <span class="rc-label">방 코드</span>
         <b id="room-code">-----</b>
@@ -192,11 +184,28 @@
   <div class="modal" id="m-help">
     <div class="card help">
       <h3>게임 방법</h3>
-      <div class="help-item"><b>🏛️ 클래식</b><p>10라운드 동안 라운드마다 주제가 바뀌어요. 주제에 맞는 단어를 입력하면 <b>글자 수만큼</b> 탑이 올라가요. 긴 단어일수록 유리해요! (예: 나라 → 세인트빈센트그레나딘 = 10층)</p></div>
+      <div class="help-item"><b>🏛️ 클래식</b><p>10라운드 동안 라운드마다 주제가 바뀌어요. 라운드마다 주제에 맞는 단어를 <b>딱 1개</b> 낼 수 있고, <b>글자 수만큼</b> 탑이 올라가요. 긴 단어를 떠올릴수록 유리해요! (예: 나라 → 세인트빈센트그레나딘 = 10층) 틀리면 시간 안에 다시 낼 수 있어요.</p></div>
       <div class="help-item"><b>⚡ 초성러시</b><p>두 글자 초성이 나오면 제한시간 안에 그 초성에 맞는 두 글자 단어를 최대한 많이 입력하세요. (예: ㅅㄱ → 사과, 시간, 생각)</p></div>
+      <div class="help-item"><b>🤖 AI 대전</b><p>대기실 빈 자리의 <b>+ AI</b>를 누르면 AI가 들어와요. AI를 누르면 난이도(쉬움/보통/어려움)를 바꾸거나 뺄 수 있어요.</p></div>
       <div class="help-item"><b>👥 멀티플레이</b><p>방장이 방을 만들고 코드를 알려주면 최대 6명까지 함께해요. 누군가 <b>먼저 쓴 단어는 다른 사람이 쓸 수 없어요.</b></p></div>
       <div class="help-item"><b>🪙 코인</b><p>쌓은 층수만큼 코인을 받아요. 멀티에서 순위가 높으면 보너스! 상점에서 배경과 쌓기 효과를 사보세요.</p></div>
       <button class="btn btn-pink" data-close>알겠어요!</button>
+    </div>
+  </div>
+
+  <div class="modal" id="m-ai">
+    <div class="card">
+      <h3 id="ai-title">AI</h3>
+      <p class="hint" style="margin:0">난이도를 고르거나 AI를 뺄 수 있어요</p>
+      <div class="ai-levels">
+        <button class="btn btn-green" data-ailv="easy">쉬움</button>
+        <button class="btn btn-yellow" data-ailv="normal">보통</button>
+        <button class="btn btn-pink" data-ailv="hard">어려움</button>
+      </div>
+      <div class="rs-btns">
+        <button class="btn btn-wood" id="ai-remove">AI 빼기</button>
+        <button class="btn btn-ghost" id="ai-close">닫기</button>
+      </div>
     </div>
   </div>
 
