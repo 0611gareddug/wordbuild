@@ -144,10 +144,10 @@ class GameServer {
       examples = sample(r.pool.filter(w => !r.used.has(w)), 10);
     }
     const last = r.i >= this.total - 1;
-    const next = last ? 0 : 4500;
+    const next = last ? 0 : 3500;
     this.emit({ t: 'roundEnd', i: r.i, examples, found: r.used.size, standings: this.standings(), next, last }, null);
     if (last) this.later(() => this.finish(), 3500);
-    else this.later(() => this.startRound(r.i + 1, 0), next);
+    else this.later(() => this.startRound(r.i + 1, 3000), next);
   }
 
   standings() {
@@ -219,7 +219,7 @@ class GameServer {
     const r = this.round;
     const w = Hangul.norm(raw).slice(0, 24);
     if (!w) return false;
-    const rej = why => { this.emit({ t: 'rej', w, why }, p.id); return false; };
+    const rej = (why, claim) => { this.emit({ t: 'rej', w, why, claim: claim || undefined }, p.id); return false; };
     const t = Date.now();
     if (!r || r.ended || this.state !== 'playing' || t < r.start - 100 || t > r.end + 400) return rej('시간이 끝났어요');
     if (p.lastAt && t - p.lastAt < 120) return false;
@@ -228,12 +228,12 @@ class GameServer {
     if (!Hangul.isWord(w)) return rej('완성된 한글만 입력해 주세요');
     let key;
     if (r.mode === 'classic') {
-      key = r.topic.map.get(w);
-      if (key === undefined) return rej(`'${r.topic.n}' 주제에 없는 단어예요`);
+      key = Data.lookup(r.topic, w);
+      if (key === undefined) return rej(`'${r.topic.n}' 주제에 없는 단어예요`, r.topic.n);
     } else {
       if (w.length !== 2) return rej('두 글자 단어만 쓸 수 있어요');
       if (Hangul.choOf(w) !== r.cho) return rej(`초성이 ${r.cho[0]} ${r.cho[1]}이 아니에요`);
-      if (!Data.dict.has(w)) return rej('사전에 없는 단어예요');
+      if (!Data.dict.has(w)) return rej('사전에 없는 단어예요', `초성러시 ${r.cho}`);
       key = w;
     }
     if (r.used.has(key)) {

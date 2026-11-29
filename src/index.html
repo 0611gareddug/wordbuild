@@ -55,7 +55,10 @@
           <button class="btn btn-green" id="btn-slime">슬라임 꾸미기</button>
           <button class="btn btn-yellow" id="btn-shop">스킨 상점</button>
         </div>
-        <button class="btn btn-ghost" id="btn-help">게임 방법</button>
+        <div class="row2">
+          <button class="btn btn-ghost" id="btn-help">게임 방법</button>
+          <button class="btn btn-ghost" id="btn-claims">억울한 단어</button>
+        </div>
       </div>
       <div class="best pf" id="best"></div>
     </div>
@@ -114,7 +117,7 @@
       <button type="submit" class="btn btn-pink" id="g-send">쌓기</button>
     </form>
 
-    <div class="overlay" id="ov-count"><div class="count-num" id="count-num">3</div><div class="count-sub" id="count-sub"></div></div>
+    <div class="overlay" id="ov-count"><div class="count-topic" id="count-topic"></div><div class="count-num" id="count-num">3</div><div class="count-sub" id="count-sub"></div></div>
     <div class="overlay" id="ov-round">
       <div class="card">
         <h3 id="rd-title"></h3>
@@ -206,6 +209,19 @@
         <button class="btn btn-wood" id="ai-remove">AI 빼기</button>
         <button class="btn btn-ghost" id="ai-close">닫기</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal" id="m-claims">
+    <div class="card">
+      <h3>억울한 단어</h3>
+      <p class="hint" style="margin:0;font-size:14px">주제에 맞는데 안 들어간 단어들이에요.<br>'전체 복사'로 개발자에게 보내 주시면 추가할게요!</p>
+      <div class="cl-list" id="cl-list"></div>
+      <div class="rs-btns">
+        <button class="btn btn-pink" id="cl-copy">전체 복사</button>
+        <button class="btn btn-wood" id="cl-clear">모두 지우기</button>
+      </div>
+      <button class="btn btn-ghost" data-close>닫기</button>
     </div>
   </div>
 

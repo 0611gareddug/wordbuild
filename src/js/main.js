@@ -277,10 +277,16 @@ const Game = {
       $('#g-word').focus();
     };
     if (ev.delay > 0) {
-      sub.textContent = ev.topic ? `라운드 ${ev.i + 1} / ${ev.total}` : '초성러시';
-      main.textContent = '준비!';
+      reveal();
+      Sound.play('roundEnd');
       const ov = $('#ov-count'), num = $('#count-num');
-      $('#count-sub').textContent = ev.topic ? '주제에 맞는 단어를 입력하세요\n글자 수만큼 탑이 올라가요!' : '초성에 맞는 두 글자 단어를\n최대한 많이 입력하세요!';
+      $('#count-topic').innerHTML = ev.topic
+        ? `<small>라운드 ${ev.i + 1} / ${ev.total}</small>${ev.topic.e} ${esc(ev.topic.n)}`
+        : `<small>초성러시</small><span class="cho-tiles"><span>${ev.cho[0]}</span><span>${ev.cho[1]}</span></span>`;
+      $('#count-sub').textContent = ev.topic
+        ? (ev.i === 0 ? '주제에 맞는 단어를 딱 1개!\n긴 단어일수록 높이 쌓여요' : '어떤 단어를 낼지 생각해 두세요!')
+        : '초성에 맞는 두 글자 단어를\n최대한 많이 입력하세요!';
+      num.textContent = '';
       ov.classList.add('show');
       const steps = Math.floor(ev.delay / 1000);
       for (let k = 0; k < steps; k++) {
@@ -290,7 +296,7 @@ const Game = {
           Sound.play('count');
         }, ev.delay - (steps - k) * 1000);
       }
-      this.later(() => { ov.classList.remove('show'); Sound.play('go'); reveal(); }, ev.delay);
+      this.later(() => { ov.classList.remove('show'); Sound.play('go'); this.msg('시작!', true); $('#g-word').focus(); }, ev.delay);
     } else {
       Sound.play('go');
       reveal();
@@ -344,7 +350,7 @@ const Game = {
   },
   on_rej(ev) {
     Sound.play('wrong');
-    this.msg(ev.why, false);
+    this.msg(ev.why, false, ev.claim ? { topic: ev.claim, word: ev.w } : null);
     const f = $('#g-form');
     f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
   },
@@ -405,19 +411,31 @@ const Game = {
     const input = $('#g-word');
     const w = Hangul.norm(input.value);
     if (!w) return;
-    setTimeout(() => { input.value = ''; }, 0);
     if (!this.active) return;
-    if (this.mode === 'classic' && this.submitted) { this.msg('이번 라운드는 이미 냈어요', false); return; }
     const t = now();
-    if (t < this.roundStart) { this.msg('아직 시작 전이에요!', false); return; }
+    if (t < this.roundStart) { this.msg('곧 시작해요! 시작하면 엔터를 눌러 주세요', false); return; }
+    setTimeout(() => { input.value = ''; }, 0);
+    if (this.mode === 'classic' && this.submitted) { this.msg('이번 라운드는 이미 냈어요', false); return; }
     if (t > this.roundEnd + 300) return;
     Session.send({ t: 'word', w });
   },
-  msg(text, ok) {
+  msg(text, ok, claim) {
     const el = $('#g-msg');
-    el.innerHTML = `<span class="${ok ? 'ok' : 'bad'}">${esc(text)}</span>`;
+    el.innerHTML = `<span class="${ok ? 'ok' : 'bad'}">${esc(text)}${claim ? '<button class="claim-btn" type="button">억울해요</button>' : ''}</span>`;
+    if (claim) {
+      const b = $('.claim-btn', el);
+      b.addEventListener('pointerdown', e => e.preventDefault());
+      b.onclick = () => {
+        Claims.add(claim.topic, claim.word);
+        Sound.play('coin');
+        el.innerHTML = `<span class="ok">'${esc(claim.word)}' 저장했어요! 메인의 '억울한 단어'에서 볼 수 있어요</span>`;
+        clearTimeout(this._mt);
+        this._mt = setTimeout(() => { el.innerHTML = ''; }, 2200);
+        $('#g-word').focus();
+      };
+    }
     clearTimeout(this._mt);
-    this._mt = setTimeout(() => { el.innerHTML = ''; }, 1400);
+    this._mt = setTimeout(() => { el.innerHTML = ''; }, claim ? 3200 : 1400);
   },
   feed(html, me) {
     const box = $('#g-feed');
@@ -454,6 +472,52 @@ const Game = {
     if (Session.type === 'single') { Session.server.start(); return; }
     this.abort();
     this.showLobby();
+  },
+};
+
+// ---- 억울한 단어 모음 ----
+const Claims = {
+  list() { return Store.d.claims || []; },
+  add(topic, word) {
+    const l = this.list().filter(c => !(c.t === topic && c.w === word));
+    l.unshift({ t: topic, w: word });
+    Store.set('claims', l.slice(0, 300));
+    this.badge();
+  },
+  badge() {
+    const n = this.list().length;
+    $('#btn-claims').textContent = n ? `억울한 단어 (${n})` : '억울한 단어';
+  },
+  text() {
+    const by = new Map();
+    for (const c of this.list()) { if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c.w); }
+    return [...by.entries()].map(([t, ws]) => `[${t}] ${ws.join(', ')}`).join('\n');
+  },
+  open() {
+    const l = this.list();
+    $('#cl-list').innerHTML = l.length
+      ? this.text().split('\n').map(line => `<div class="cl-row">${esc(line)}</div>`).join('')
+      : '<div class="cl-empty">아직 없어요.<br>게임 중 단어가 거절되면 메시지 옆<br>[억울해요]를 눌러 모아 보세요.</div>';
+    $('#m-claims').classList.add('show');
+  },
+  async copy() {
+    Sound.play('click');
+    if (!this.list().length) { UI.toast('모은 단어가 없어요'); return; }
+    const t = '단어탑 억울한 단어 모음\n' + this.text();
+    let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { } ta.remove();
+    }
+    UI.toast(ok ? '복사했어요! 개발자에게 보내 주세요' : '복사하지 못했어요');
+  },
+  async clear() {
+    Sound.play('click');
+    if (!this.list().length) return;
+    if (!await UI.confirm('모은 단어를 모두 지울까요?', '지우기', '취소')) return;
+    Store.set('claims', []);
+    this.badge();
+    this.open();
   },
 };
 
@@ -538,6 +602,10 @@ async function boot() {
   $$('[data-sltab]').forEach(b => b.onclick = () => { Sound.play('click'); SlimeUI.setTab(b.dataset.sltab); });
   $('#sl-random').onclick = () => SlimeUI.randomize();
   $('#btn-help').onclick = () => { Sound.play('click'); $('#m-help').classList.add('show'); };
+  $('#btn-claims').onclick = () => { Sound.play('click'); Claims.open(); };
+  $('#cl-copy').onclick = () => Claims.copy();
+  $('#cl-clear').onclick = () => Claims.clear();
+  Claims.badge();
   $$('[data-close]').forEach(b => b.onclick = () => { Sound.play('click'); b.closest('.modal').classList.remove('show'); });
   $$('[data-back]').forEach(b => b.onclick = () => { Sound.play('click'); if (UI.cur === 'shop') Shop.close(); UI.back(); });
   $$('[data-tab]').forEach(b => b.onclick = () => { Sound.play('click'); Shop.setTab(b.dataset.tab); });

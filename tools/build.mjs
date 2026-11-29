@@ -26,8 +26,25 @@ function read(p) { return fs.readFileSync(p, 'utf8'); }
 function write(p, s) { mk(path.dirname(p)); fs.writeFileSync(p, s); }
 
 // ---------- 데이터 ----------
+// src/js/hangul.js 의 Hangul.loose 와 같은 규칙
+function looseKey(word) {
+  let out = '';
+  for (const ch of word) {
+    const c = ch.charCodeAt(0) - 0xac00;
+    if (c < 0 || c > 11171) { out += ch; continue; }
+    const ini = (c / 588) | 0, fin = c % 28;
+    let med = ((c % 588) / 28) | 0;
+    if (med === 1) med = 5; else if (med === 3) med = 7; else if (med === 10 || med === 11) med = 15;
+    if (ini >= 12 && ini <= 14) {
+      if (med === 2) med = 0; else if (med === 6) med = 4; else if (med === 12) med = 8; else if (med === 17) med = 13; else if (med === 7) med = 5;
+    }
+    out += String.fromCharCode(0xac00 + ini * 588 + med * 28 + fin);
+  }
+  return out;
+}
 function buildTopics() {
-  const lines = read(path.join(SRC, 'data/topics.txt')).split(/\r?\n/);
+  const extra = path.join(SRC, 'data/topics_extra.txt');
+  const lines = (read(path.join(SRC, 'data/topics.txt')) + '\n' + (fs.existsSync(extra) ? read(extra) : '')).split(/\r?\n/);
   const topics = [];
   let cur = null;
   const warn = [];
@@ -36,12 +53,13 @@ function buildTopics() {
     if (!line || line.startsWith('#')) continue;
     if (line.startsWith('@')) {
       const [name, emoji] = line.slice(1).split('|').map(s => s.trim());
-      cur = { n: name, e: emoji || '📦', groups: [], inc: [] };
-      topics.push(cur);
+      cur = topics.find(t => t.n === name);
+      if (!cur) { cur = { n: name, e: emoji || '📦', groups: [], inc: [], suf: [] }; topics.push(cur); }
       continue;
     }
     if (!cur) continue;
     if (line.startsWith('+')) { cur.inc.push(line.slice(1).trim()); continue; }
+    if (line.startsWith('%suffix')) { cur.suf.push(...line.slice(7).trim().split(/\s+/).filter(Boolean)); continue; }
     for (const tok of line.split(/\s+/)) {
       const forms = tok.split('|').map(s => s.normalize('NFC').trim()).filter(Boolean);
       const good = forms.filter(f => /^[가-힣]+$/.test(f));
@@ -75,8 +93,24 @@ function buildTopics() {
         if (!owner.has(f)) { owner.set(f, idx); groups[idx].push(f); }
       }
     }
-    out.push({ n: t.n, e: t.e, w: groups.map(g => g.join('|')).join(' ') });
-    stats.push(`${t.e} ${t.n}: ${groups.length}`);
+    // 꼬리말(색, 나무…)만 다르거나 표기만 다른 묶음 합치기 (예: 빨강 + 빨강색, 쥬스 + 주스)
+    const parent = groups.map((_, i) => i);
+    const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    const unite = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
+    const looseOwner = new Map();
+    groups.forEach((g, i) => g.forEach(f => {
+      const k = looseKey(f);
+      if (looseOwner.has(k)) unite(looseOwner.get(k), i); else looseOwner.set(k, i);
+      for (const s of t.suf) {
+        if (owner.has(f + s)) unite(owner.get(f + s), i);
+        if (f.length > s.length + 1 && f.endsWith(s) && owner.has(f.slice(0, -s.length))) unite(owner.get(f.slice(0, -s.length)), i);
+      }
+    }));
+    const merged = new Map();
+    groups.forEach((g, i) => { const r = find(i); if (!merged.has(r)) merged.set(r, []); merged.get(r).push(...g); });
+    const final = [...merged.values()];
+    out.push({ n: t.n, e: t.e, w: final.map(g => g.join('|')).join(' '), s: t.suf.length ? t.suf : undefined });
+    stats.push(`${t.e} ${t.n}: ${final.length}`);
   }
   return { out, stats, warn };
 }

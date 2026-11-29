@@ -12,9 +12,13 @@ const Data = {
     const topics = fetch('data/topics.json' + v).then(r => r.json()).then(list => {
       this.topics = list.map(t => {
         const groups = t.w.split(' ').map(g => g.split('|'));
-        const map = new Map();
-        groups.forEach((g, i) => g.forEach(f => map.set(f, i)));
-        return { n: t.n, e: t.e, groups, map };
+        const map = new Map(), loose = new Map();
+        groups.forEach((g, i) => g.forEach(f => {
+          map.set(f, i);
+          const k = Hangul.loose(f);
+          if (!loose.has(k)) loose.set(k, i);
+        }));
+        return { n: t.n, e: t.e, groups, map, loose, suf: t.s || [] };
       });
     });
     const dict = fetch('data/dict2.txt' + v).then(r => r.text()).then(txt => {
@@ -35,4 +39,20 @@ const Data = {
   },
 
   topicIndex(name) { return this.topics.findIndex(t => t.n === name); },
+
+  // 주제에서 단어 찾기 → 묶음 번호 (없으면 undefined)
+  lookup(topic, w) {
+    const one = x => {
+      let k = topic.map.get(x);
+      if (k === undefined) k = topic.loose.get(Hangul.loose(x));
+      return k;
+    };
+    let k = one(w);
+    if (k !== undefined) return k;
+    for (const s of topic.suf) {
+      if (w.length > s.length + 1 && w.endsWith(s)) { k = one(w.slice(0, -s.length)); if (k !== undefined) return k; }
+      if (w.length >= 2) { k = one(w + s); if (k !== undefined) return k; }
+    }
+    return undefined;
+  },
 };
