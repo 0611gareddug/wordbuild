@@ -18,7 +18,7 @@ const Data = {
           const k = Hangul.loose(f);
           if (!loose.has(k)) loose.set(k, i);
         }));
-        return { n: t.n, e: t.e, groups, map, loose, suf: t.s || [] };
+        return { n: t.n, e: t.e, groups, map, loose, suf: t.s || [], swap: t.x || [] };
       });
     });
     const dict = fetch('data/dict2.txt' + v).then(r => r.text()).then(txt => {
@@ -49,6 +49,11 @@ const Data = {
     };
     let k = one(w);
     if (k !== undefined) return k;
+    // 끝말 바꾸기 (예: 달리기 → 달리다)
+    for (const [a, b] of topic.swap) {
+      if (w.length > b.length && w.endsWith(b)) { k = one(w.slice(0, -b.length) + a); if (k !== undefined) return k; }
+      if (w.length > a.length && w.endsWith(a)) { k = one(w.slice(0, -a.length) + b); if (k !== undefined) return k; }
+    }
     for (const s of topic.suf) {
       if (w.length > s.length + 1 && w.endsWith(s)) { k = one(w.slice(0, -s.length)); if (k !== undefined) return k; }
       if (w.length >= 2) { k = one(w + s); if (k !== undefined) return k; }

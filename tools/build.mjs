@@ -43,8 +43,9 @@ function looseKey(word) {
   return out;
 }
 function buildTopics() {
-  const extra = path.join(SRC, 'data/topics_extra.txt');
-  const lines = (read(path.join(SRC, 'data/topics.txt')) + '\n' + (fs.existsSync(extra) ? read(extra) : '')).split(/\r?\n/);
+  // topics.txt 먼저, 그다음 topics_*.txt (이름순)
+  const files = ['topics.txt', ...fs.readdirSync(path.join(SRC, 'data')).filter(f => /^topics_.+\.txt$/.test(f)).sort()];
+  const lines = files.map(f => read(path.join(SRC, 'data', f))).join('\n').split(/\r?\n/);
   const topics = [];
   let cur = null;
   const warn = [];
@@ -54,12 +55,13 @@ function buildTopics() {
     if (line.startsWith('@')) {
       const [name, emoji] = line.slice(1).split('|').map(s => s.trim());
       cur = topics.find(t => t.n === name);
-      if (!cur) { cur = { n: name, e: emoji || '📦', groups: [], inc: [], suf: [] }; topics.push(cur); }
+      if (!cur) { cur = { n: name, e: emoji || '📦', groups: [], inc: [], suf: [], swap: [] }; topics.push(cur); }
       continue;
     }
     if (!cur) continue;
     if (line.startsWith('+')) { cur.inc.push(line.slice(1).trim()); continue; }
     if (line.startsWith('%suffix')) { cur.suf.push(...line.slice(7).trim().split(/\s+/).filter(Boolean)); continue; }
+    if (line.startsWith('%swap')) { const [a, b] = line.slice(5).trim().split(/\s+/); if (a && b) cur.swap.push([a, b]); continue; }
     for (const tok of line.split(/\s+/)) {
       const forms = tok.split('|').map(s => s.normalize('NFC').trim()).filter(Boolean);
       const good = forms.filter(f => /^[가-힣]+$/.test(f));
@@ -101,6 +103,9 @@ function buildTopics() {
     groups.forEach((g, i) => g.forEach(f => {
       const k = looseKey(f);
       if (looseOwner.has(k)) unite(looseOwner.get(k), i); else looseOwner.set(k, i);
+      for (const [a, b] of t.swap) {
+        if (f.length > a.length && f.endsWith(a) && owner.has(f.slice(0, -a.length) + b)) unite(owner.get(f.slice(0, -a.length) + b), i);
+      }
       for (const s of t.suf) {
         if (owner.has(f + s)) unite(owner.get(f + s), i);
         if (f.length > s.length + 1 && f.endsWith(s) && owner.has(f.slice(0, -s.length))) unite(owner.get(f.slice(0, -s.length)), i);
@@ -109,7 +114,7 @@ function buildTopics() {
     const merged = new Map();
     groups.forEach((g, i) => { const r = find(i); if (!merged.has(r)) merged.set(r, []); merged.get(r).push(...g); });
     const final = [...merged.values()];
-    out.push({ n: t.n, e: t.e, w: final.map(g => g.join('|')).join(' '), s: t.suf.length ? t.suf : undefined });
+    out.push({ n: t.n, e: t.e, w: final.map(g => g.join('|')).join(' '), s: t.suf.length ? t.suf : undefined, x: t.swap.length ? t.swap : undefined });
     stats.push(`${t.e} ${t.n}: ${final.length}`);
   }
   return { out, stats, warn };
